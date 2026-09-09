@@ -1,3 +1,4 @@
+# 五攻击与八方案比较共用的执行参数。
 [run]
 proof_mode = "sampled"
 bin_count = 8192
@@ -8,10 +9,19 @@ parallelism = 1
 [datasets.ibrl]
 worker_count = 50
 malicious_count = 15
+tgtd_group_count = 5
 
 [datasets.bmaq]
 worker_count = 12
 malicious_count = 4
+tgtd_group_count = 3
+
+[datasets.stock]
+worker_count = 50
+split_size = 20
+malicious_count = 15
+split = "test"
+tgtd_group_count = 5
 
 [protocol]
 window_length = 5
@@ -20,7 +30,7 @@ alpha = 1.0
 beta = 1.0
 cold_start = 0.2
 cook_k = 6.0
-minimum_scale = 1.5
+minimum_scale = 0.5
 effective_parameter_ratio = 0.6
 minimum_leverage = 0.01
 maximum_leverage = 0.25
@@ -30,6 +40,30 @@ hampel_z_max = 12.0
 hampel_a = 1.5
 hampel_b = 3.0
 hampel_c = 4.5
+
+[protocol.datasets.ibrl]
+alpha = 1.2
+beta = 2.5
+cook_k = 2.25
+minimum_scale = 0.35
+
+[protocol.datasets.bmaq]
+window_length = 100
+decay = 1.0
+alpha = 4.0
+beta = 1.5
+cook_k = 4.5
+normalize_history_by_presence = true
+
+[protocol.datasets.stock]
+alpha = 1.2
+beta = 2.5
+cook_k = 2.25
+minimum_scale = 0.35
+
+[bmaq_initialization]
+center_mix = 1.0
+cold_first_score = true
 
 [trials]
 ids = [202600, 202601, 202602, 202603, 202604, 202605, 202606, 202607, 202608, 202609, 202610, 202611, 202612, 202613, 202614, 202615, 202616, 202617, 202618, 202619]
@@ -48,3 +82,6 @@ spike_upper_probability = 0.85
 fang_step_size = 0.65
 fang_maximum_steps = 12
 fang_tolerance = 0.000001
+
+[baselines]
+names = ["brptd", "opttf", "tdadp", "eptd", "blind", "rctd", "tgtd", "iptd"]

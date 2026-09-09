@@ -6,6 +6,8 @@ build-backend = "maturin"
 name = "brptd-ristretto-backend"
 version = "0.1.0"
 requires-python = ">=3.10"
+license = "LGPL-3.0-only"
+license-files = ["LICENSE.txt"]
 description = "Ristretto255 residual-bin proof backend for BRPTD"
 
 [tool.maturin]

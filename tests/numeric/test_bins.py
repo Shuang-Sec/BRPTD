@@ -6,6 +6,7 @@ import random
 import unittest
 from dataclasses import FrozenInstanceError
 from decimal import Decimal
+from typing import Any
 
 from brptd.numeric import (
     FixedPointConfig,
@@ -45,7 +46,7 @@ class ResidualBinConfigTests(unittest.TestCase):
             config.delta_bin = 1  # type: ignore[misc]
 
     def test_config_rejects_bad_domains_etas_and_bin_count(self) -> None:
-        bad_domain_sets = (
+        bad_domain_sets: tuple[Any, ...] = (
             (),
             ((0,),),
             ((0, 1, 2),),

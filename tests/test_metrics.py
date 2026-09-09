@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import unittest
+from typing import Any
 
 import numpy as np
 
@@ -140,7 +141,7 @@ class RecordTests(unittest.TestCase):
             )
 
     def test_record_validation_rejects_out_of_range_fields(self) -> None:
-        base = dict(
+        base: dict[str, Any] = dict(
             dataset="ibrl",
             attack="bias",
             trial_id=202600,

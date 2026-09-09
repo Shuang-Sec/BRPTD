@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import unittest
 from datetime import datetime, timedelta
+from typing import Any
 
 import numpy as np
 
@@ -95,7 +96,7 @@ class SparsePanelTests(unittest.TestCase):
 
 class TransformAndFoldTests(unittest.TestCase):
     def test_transform_validation_and_fold_boundary_errors(self) -> None:
-        common = dict(
+        common: dict[str, Any] = dict(
             center=np.array([0.0, 0.0]),
             mad=np.array([1.0, 1.0]),
             scale=np.array([1.0, 1.0]),

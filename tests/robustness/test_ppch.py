@@ -11,7 +11,7 @@ from brptd.robustness import PPCHConfig, PPCHDecision, PPCHState
 
 
 class PPCHConfigTests(unittest.TestCase):
-    def test_paper_defaults_are_exposed_by_frozen_config(self) -> None:
+    def test_defaults_are_exposed_by_frozen_config(self) -> None:
         config = PPCHConfig()
 
         self.assertEqual(config.window_length, 5)
@@ -20,7 +20,7 @@ class PPCHConfigTests(unittest.TestCase):
         self.assertEqual(config.beta, 1)
         self.assertEqual(config.cold_start, 0.2)
         self.assertEqual(config.cook_k, 6)
-        self.assertEqual(config.minimum_scale, 1.5)
+        self.assertEqual(config.minimum_scale, 0.5)
         self.assertEqual(config.effective_parameter_ratio, 0.6)
         self.assertEqual(config.minimum_leverage, 0.01)
         self.assertEqual(config.maximum_leverage, 0.25)
@@ -43,6 +43,7 @@ class PPCHConfigTests(unittest.TestCase):
             {"decay": 1.01},
             {"alpha": 0},
             {"beta": -1},
+            {"cold_start": 0},
             {"cold_start": -0.01},
             {"cold_start": 1.01},
             {"cook_k": 0},
@@ -87,7 +88,7 @@ class PPCHDecisionRuleTests(unittest.TestCase):
         base = state.preview([0.0, 0.0, 0.0, 10.0], masks, masks)
         shifted = state.preview([100.0, 100.0, 100.0, 110.0], masks, masks)
 
-        expected_outlier_distance = (10.0 / 1.5) ** 2 * (0.15 / 0.85)
+        expected_outlier_distance = (10.0 / state.config.minimum_scale) ** 2 * (0.15 / 0.85)
         self.assertEqual(base.survivors, (True, True, True, False))
         self.assertEqual(shifted.survivors, base.survivors)
         self.assertEqual(base.cook_distances[:3], (0.0, 0.0, 0.0))
@@ -95,9 +96,9 @@ class PPCHDecisionRuleTests(unittest.TestCase):
         self.assertEqual(shifted.cook_distances, base.cook_distances)
         self.assertEqual(base.stage1_center, 0.0)
         self.assertEqual(shifted.stage1_center, 100.0)
-        self.assertEqual(base.stage1_scale, 1.5)
+        self.assertEqual(base.stage1_scale, state.config.minimum_scale)
 
-    def test_hampel_uses_all_four_paper_segments_without_a_weight_floor(self) -> None:
+    def test_hampel_uses_all_four_segments_without_a_weight_floor(self) -> None:
         config = PPCHConfig(cook_k=1_000_000, minimum_scale=1.0)
         state = PPCHState(8, config=config)
         masks = [True] * 8
@@ -153,6 +154,26 @@ class PPCHDecisionRuleTests(unittest.TestCase):
 
 
 class PPCHSlidingWindowTests(unittest.TestCase):
+    def test_full_contributions_stay_within_theoretical_weight_bound(self) -> None:
+        state = PPCHState(1, PPCHConfig(window_length=5, decay=0.8))
+        for _ in range(5):
+            state.update([0.0], [True], [True])
+
+        decision = state.preview([0.0], [True], [True])
+
+        self.assertEqual(decision.sliding_weights, (1.0,))
+        self.assertEqual(decision.raw_weights, (1.0,))
+
+    def test_positive_cold_start_values_have_identical_normalized_first_round_weights(self) -> None:
+        scores = [0.0, 1.0, 2.0]
+        masks = [True, True, True]
+
+        small = PPCHState(3, PPCHConfig(cold_start=0.01)).preview(scores, masks, masks)
+        large = PPCHState(3, PPCHConfig(cold_start=1.0)).preview(scores, masks, masks)
+
+        for small_weight, large_weight in zip(small.final_weights, large.final_weights, strict=True):
+            self.assertAlmostEqual(small_weight, large_weight)
+
     def test_current_round_does_not_enter_its_own_sliding_score(self) -> None:
         state = PPCHState(1)
 
@@ -221,7 +242,7 @@ class PPCHStateTransitionTests(unittest.TestCase):
         masks = [True] * 4
 
         decision = state.preview(scores, masks, masks)
-        result = state.commit(scores, masks, masks, decision)
+        result = state.commit(scores, masks, masks, decision)  # type: ignore[func-returns-value]
 
         self.assertIsNone(result)
         self.assertTrue(decision.valid_update)

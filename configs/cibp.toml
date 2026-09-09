@@ -1,0 +1,87 @@
+# CIBP 两载荷、三机制与七个外部基线的执行参数。
+[run]
+proof_mode = "sampled"
+bin_count = 8192
+bootstrap_resamples = 10000
+bootstrap_seed = 20260901
+parallelism = 1
+
+[datasets.ibrl]
+worker_count = 50
+tgtd_group_count = 5
+
+[datasets.bmaq]
+worker_count = 12
+tgtd_group_count = 3
+
+[datasets.stock]
+worker_count = 50
+split_size = 20
+split = "test"
+tgtd_group_count = 5
+
+[protocol]
+window_length = 5
+decay = 0.8
+alpha = 1.0
+beta = 1.0
+cold_start = 0.2
+cook_k = 6.0
+minimum_scale = 0.5
+effective_parameter_ratio = 0.6
+minimum_leverage = 0.01
+maximum_leverage = 0.25
+leverage_exponent = 1.0
+epsilon = 0.000001
+hampel_z_max = 12.0
+hampel_a = 1.5
+hampel_b = 3.0
+hampel_c = 4.5
+
+[protocol.datasets.ibrl]
+minimum_scale = 0.35
+beta = 1.25
+cook_k = 4.5
+
+[protocol.datasets.bmaq]
+minimum_scale = 0.5
+beta = 1.0
+cook_k = 6.0
+
+[protocol.datasets.stock]
+alpha = 1.2
+beta = 2.5
+cook_k = 2.25
+minimum_scale = 0.35
+
+[trials]
+ids = [202600, 202601, 202602, 202603, 202604, 202605, 202606, 202607, 202608, 202609, 202610, 202611, 202612, 202613, 202614, 202615, 202616, 202617, 202618, 202619]
+outer_starts = [0.40, 0.55, 0.70, 0.85]
+outer_fraction = 0.15
+embargo_rounds = 15
+block_length = 15
+blocks_per_fold = 5
+minimum_coverage = 0.80
+
+[cibp]
+payloads = ["cibp_bias", "cibp_spike"]
+arms = ["proof_on_forged", "proof_off_forged", "proof_on_consistent"]
+nominal_malicious_ratios = [0.10, 0.20, 0.30, 0.40, 0.50]
+camouflage_rounds = 5
+bias_offset = 1.8
+drift_per_burst_round = 0.13
+spike_upper_probability = 0.85
+
+[schemes]
+names = [
+    "brptd_proof_on_forged",
+    "brptd_proof_off_forged",
+    "brptd_proof_on_consistent",
+    "opttf",
+    "tdadp",
+    "eptd",
+    "blind",
+    "rctd",
+    "tgtd",
+    "iptd",
+]

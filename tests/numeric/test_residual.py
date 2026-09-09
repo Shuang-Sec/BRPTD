@@ -6,6 +6,7 @@ import random
 import unittest
 from dataclasses import FrozenInstanceError
 from decimal import Decimal
+from typing import Any
 
 from brptd.numeric import (
     ResidualBinConfig,
@@ -65,7 +66,7 @@ class ResidualComponentTests(unittest.TestCase):
                 ResidualComponent(**arguments)
 
     def test_residual_inputs_require_exact_dimensions_and_integers(self) -> None:
-        bad_pairs = (
+        bad_pairs: tuple[tuple[Any, Any], ...] = (
             ((1,), (1, 2)),
             ((1, 2), (1,)),
             ((1, 2, 3), (1, 2)),

@@ -1,4 +1,4 @@
-"""无泄漏扩展时间折和固定 15 轮试验块。"""
+"""训练隔离的扩展时间折与可配置长度试验块。"""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from .models import DataContractError, SparsePanel
 
 
 class FoldConstructionError(DataContractError):
-    """公开数据不足以满足论文冻结的折与块契约。"""
+    """公开数据不足以满足配置的折与块契约。"""
 
 
 @dataclass(frozen=True)
@@ -45,8 +45,8 @@ class TimeFold:
         sets = [set(self.training_indices), set(self.embargo_indices), set(self.outer_indices)]
         if sets[0] & sets[1] or sets[0] & sets[2] or sets[1] & sets[2]:
             raise FoldConstructionError("训练区、隔离区和 outer 区必须互斥")
-        if len(self.blocks) != 5:
-            raise FoldConstructionError("每折必须恰好包含 5 个块")
+        if not self.blocks:
+            raise FoldConstructionError("每折必须包含非空的时间块")
         covered: set[int] = set()
         for block in self.blocks:
             if not set(block.indices).issubset(sets[2]) or covered & set(block.indices):
@@ -111,8 +111,8 @@ def select_fold_blocks(
 ) -> tuple[TimeFold, ...]:
     """在已经按训练区冻结的面板上贪心选择五个合格 outer 块。"""
 
-    if block_length <= 0 or blocks_per_fold != 5 or not 0 < minimum_coverage <= 1:
-        raise FoldConstructionError("块选择参数不满足论文契约")
+    if block_length <= 0 or blocks_per_fold <= 0 or not 0 < minimum_coverage <= 1:
+        raise FoldConstructionError("块选择参数必须为正，minimum_coverage 必须位于 (0,1]")
     coverage = panel.present.mean(axis=1)
     folds: list[TimeFold] = []
     for boundary in boundaries:
@@ -130,7 +130,7 @@ def select_fold_blocks(
             else:
                 cursor += 1
         if len(blocks) != blocks_per_fold:
-            raise FoldConstructionError(f"fold {boundary.fold_id} 无法从 outer 区构造五个满足覆盖率的块")
+            raise FoldConstructionError(f"fold {boundary.fold_id} 无法构造 {blocks_per_fold} 个满足覆盖率的块")
         folds.append(
             TimeFold(
                 fold_id=boundary.fold_id,
@@ -164,8 +164,6 @@ def build_time_folds(
         raise FoldConstructionError("outer_fraction 和 minimum_coverage 必须在 (0, 1] 内")
     if embargo_rounds < 0 or block_length <= 0 or blocks_per_fold <= 0:
         raise FoldConstructionError("embargo_rounds、block_length 和 blocks_per_fold 必须合法")
-    if blocks_per_fold != 5:
-        raise FoldConstructionError("论文契约固定每折 5 个块")
     boundaries = build_fold_boundaries(
         panel.round_count,
         outer_starts=outer_starts,

@@ -22,12 +22,22 @@ class NativeProofIntegrationTests(unittest.TestCase):
     def test_native_positive_and_public_input_tampering(self) -> None:
         root = Path(__file__).resolve().parents[2]
         script = r"""
-from brptd.proofs import ProofVerificationError, ResidualBinProof, build_proof_context, verify_residual_bin
+import numpy as np
+
+from brptd.experiments.cibp import execute_cibp_scenario, generate_cibp_proof_samples
+from brptd.proofs import (
+    ProofVerificationError,
+    ResidualBinProof,
+    build_proof_context,
+    verify_residual_bin,
+    verify_residual_bin_submission,
+)
 from brptd.proofs.testing import (
     encrypt_measurements_deterministic,
     generate_test_keypair,
     prove_residual_bin_deterministic,
 )
+from brptd.simulation import build_base_scenario, build_cibp_scenario, derive_trial_seeds
 
 keypair = generate_test_keypair(seed=20260910)
 measurements = (26, 65, 72)
@@ -51,6 +61,19 @@ proof = prove_residual_bin_deterministic(
 )
 result = verify_residual_bin(proof, truths, etas, domains, 8, keypair.public_key, context)
 assert (result.label, result.lower, result.upper, result.proxy) == (3, 24, 31, 31)
+bound = verify_residual_bin_submission(
+    proof, batch.ciphertexts, truths, etas, domains, 8, keypair.public_key, context
+)
+assert bound == result
+replacement = encrypt_measurements_deterministic((25, 80, 60), keypair.public_key, seed=20260913)
+try:
+    verify_residual_bin_submission(
+        proof, replacement.ciphertexts, truths, etas, domains, 8, keypair.public_key, context
+    )
+except ProofVerificationError as error:
+    assert "ciphertext binding mismatch" in str(error)
+else:
+    raise AssertionError("replacement ciphertexts were accepted")
 
 for changed in (
     dict(truths=(26, 80, 60)),
@@ -83,9 +106,43 @@ except ProofVerificationError:
     pass
 else:
     raise AssertionError("modified proof bytes were accepted")
+
+rounds = 15
+base = build_base_scenario(
+    dataset="ibrl",
+    worker_ids=tuple(f"w{index}" for index in range(8)),
+    truth=np.column_stack((np.linspace(0.0, 1.4, rounds), np.linspace(1.0, 2.4, rounds))),
+    present=np.ones((rounds, 8), dtype=np.bool_),
+    standardized_domains=((-10.0, 10.0), (-10.0, 10.0)),
+    sigma_h=np.array([0.08, 0.12]),
+    seeds=derive_trial_seeds("ibrl", 0, 0, 202600),
+)
+scenario = build_cibp_scenario(base, "cibp_bias", 3)
+cibp_run = execute_cibp_scenario(
+    scenario=scenario,
+    nominal_malicious_ratio=0.3,
+    trial_id=202600,
+    fold=0,
+    block=0,
+    proof_mode="sampled",
+)
+samples = generate_cibp_proof_samples(
+    scenario=scenario,
+    run=cibp_run,
+    trial_id=202600,
+    nominal_malicious_ratio=0.3,
+)
+assert len(samples) == 3
+by_type = {sample.sample_type: sample for sample in samples}
+assert by_type["honest_positive"].proof_on_status == "accepted"
+assert by_type["forged_binding_negative"].proof_on_status == "rejected"
+assert by_type["forged_binding_negative"].proof_off_status == "accepted"
+assert "ciphertext binding mismatch" in by_type["forged_binding_negative"].failure_reason
+assert by_type["consistent_poison_positive"].proof_on_status == "accepted"
 """
         environment = dict(os.environ)
-        environment["PYTHONPATH"] = f"{root / '.deps'}:{root / 'src'}"
+        # Python 源码来自公开包目录，原生扩展由当前解释器的安装环境提供。
+        environment["PYTHONPATH"] = str(root / "src")
         completed = subprocess.run(
             [sys.executable, "-c", script],
             cwd=root,

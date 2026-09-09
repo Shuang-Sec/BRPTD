@@ -1,0 +1,24 @@
+include LICENSE.txt
+include pyproject.toml
+include MANIFEST.in
+include requirements.lock
+include requirements-dev.lock
+recursive-include src/brptd *.py
+recursive-include tests *.py
+recursive-include configs *.toml
+include native/ristretto_backend/Cargo.toml
+include native/ristretto_backend/Cargo.lock
+include native/ristretto_backend/pyproject.toml
+include native/ristretto_backend/LICENSE.txt
+recursive-include native/ristretto_backend/src *.rs
+prune data
+prune artifacts
+prune outputs
+prune results
+prune paper
+prune drawings
+prune docs
+prune .venv
+prune .verify-env
+prune native/ristretto_backend/target
+global-exclude *.py[cod] *.so *.pyd *.md *.tex *.bib *.pdf *.png *.csv *.json *.zip

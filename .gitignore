@@ -1,68 +1,39 @@
-# Python 字节码与工具缓存
-__pycache__/
-*.py[cod]
-*$py.class
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
-.hypothesis/
-.coverage
-.coverage.*
-htmlcov/
+# 仅跟踪源代码、合成测试、运行配置及许可证。
+*
+!*/
+!/.gitignore
+!/pyproject.toml
+!/MANIFEST.in
+!/requirements.lock
+!/requirements-dev.lock
+!/LICENSE.txt
+!/src/brptd/**/*.py
+!/tests/**/*.py
+!/configs/*.toml
+!/native/ristretto_backend/Cargo.toml
+!/native/ristretto_backend/Cargo.lock
+!/native/ristretto_backend/pyproject.toml
+!/native/ristretto_backend/LICENSE.txt
+!/native/ristretto_backend/src/**/*.rs
 
-# Python 构建与安装产物
+# 本地输入、输出和构建目录不参与版本控制。
+.git/
+.venv/
+.verify-env/
+.deps/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.hypothesis/
+*.egg-info/
 build/
 dist/
-*.egg-info/
-*.egg
-*.whl
-*.so
-*.pyd
-*.dylib
-
-# 本地虚拟环境
-.venv/
-venv/
-env/
-ENV/
-.deps/
-
-# 编辑器与操作系统文件
-.idea/
-.vscode/
-.DS_Store
-Thumbs.db
-
-# 原始数据、缓存与派生数据；清单和测试夹具仍可跟踪
-data/raw/
-data/cache/
-data/downloads/
-data/interim/
-data/processed/
-!data/manifests/
-!data/manifests/*.json
-!tests/fixtures/
-!tests/fixtures/**
-
-# 实验与评估产物
-artifacts/
-outputs/
-reports/
-results/
-benchmarks/output/
-
-# Rust 与 maturin 构建产物
 target/
-
-# LaTeX 生成文件；论文依赖的源图不会被通配忽略
-paper/*.aux
-paper/*.bbl
-paper/*.bcf
-paper/*.blg
-paper/*.fdb_latexmk
-paper/*.fls
-paper/*.log
-paper/*.out
-paper/*.run.xml
-paper/*.synctex.gz
-paper/main.pdf
+/data/
+/artifacts/
+/outputs/
+/results/
+/paper/
+/drawings/
+/docs/

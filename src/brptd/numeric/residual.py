@@ -39,13 +39,13 @@ class ResidualComponent:
 
     @property
     def z_plus(self) -> int:
-        """返回论文记号中的正残差分量。"""
+        """返回定点残差的正分量。"""
 
         return self.positive
 
     @property
     def z_minus(self) -> int:
-        """返回论文记号中的负残差分量。"""
+        """返回定点残差的负分量。"""
 
         return self.negative
 

@@ -24,7 +24,7 @@ ATTACKS = ("bias", "drift", "spike", "flip", "fang")
 
 @dataclass(frozen=True)
 class AttackParameters:
-    """五类主攻击的冻结论文参数。"""
+    """五类公开攻击的冻结参数。"""
 
     bias_offset: float = 1.8
     drift_per_round: float = 0.13
@@ -56,7 +56,7 @@ class AttackParameters:
             raise ScenarioError("fang_maximum_steps 必须是正整数")
 
     def as_manifest_fragment(self) -> dict[str, float | int]:
-        """返回会影响攻击报告的完整冻结参数。"""
+        """完整记录影响攻击报告的公开参数，供相同输入复算。"""
 
         return {
             "bias_offset": float(self.bias_offset),

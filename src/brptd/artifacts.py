@@ -1,13 +1,17 @@
-"""实验 JSON、CSV 与图表元数据的原子发布工具。"""
+"""运行结果 JSON 与 CSV 的原子写入工具。"""
 
 from __future__ import annotations
 
 import csv
+import ctypes
+import errno
 import json
 import math
 import os
+import shutil
 import tempfile
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import is_dataclass
 from pathlib import Path
 from typing import Any
@@ -26,6 +30,90 @@ from .metrics import (
 
 class ArtifactError(ValueError):
     """制品数据不能无歧义发布。"""
+
+
+_AT_FDCWD = -100
+_RENAME_NOREPLACE = 1
+_RenameAt2 = Callable[[int, bytes, int, bytes, int], int]
+
+
+def _load_renameat2() -> _RenameAt2:
+    """加载 libc renameat2；缺少原子 no-replace 能力时明确拒绝发布。"""
+
+    try:
+        raw_renameat2 = ctypes.CDLL(None, use_errno=True).renameat2
+    except (AttributeError, OSError) as error:
+        raise ArtifactError("当前平台不支持 renameat2 原子目录发布") from error
+    raw_renameat2.argtypes = [
+        ctypes.c_int,
+        ctypes.c_char_p,
+        ctypes.c_int,
+        ctypes.c_char_p,
+        ctypes.c_uint,
+    ]
+    raw_renameat2.restype = ctypes.c_int
+
+    def invoke(old_directory: int, old_path: bytes, new_directory: int, new_path: bytes, flags: int) -> int:
+        return int(raw_renameat2(old_directory, old_path, new_directory, new_path, flags))
+
+    return invoke
+
+
+def _rename_directory_no_replace(source: Path, target: Path) -> None:
+    """以单个 Linux 系统调用发布目录，拒绝替换任何已存在目标。"""
+
+    renameat2 = _load_renameat2()
+    ctypes.set_errno(0)
+    result = renameat2(
+        _AT_FDCWD,
+        os.fsencode(source),
+        _AT_FDCWD,
+        os.fsencode(target),
+        _RENAME_NOREPLACE,
+    )
+    if result == 0:
+        return
+
+    error_code = ctypes.get_errno()
+    if error_code in {errno.EEXIST, errno.ENOTEMPTY}:
+        raise ArtifactError(f"输出目录已存在，拒绝覆盖：{target}")
+    unsupported_errors = {errno.ENOSYS, errno.EINVAL, errno.EOPNOTSUPP, errno.ENOTSUP}
+    if error_code in unsupported_errors:
+        raise ArtifactError(f"当前平台或文件系统不支持 renameat2 原子目录发布：errno={error_code}")
+    raise ArtifactError(f"renameat2 原子目录发布失败：errno={error_code}，原因={os.strerror(error_code)}")
+
+
+@contextmanager
+def staged_output_directory(path: str | Path) -> Iterator[Path]:
+    """在同一父目录暂存完整制品，并在成功后原子发布目录。"""
+
+    target = Path(path)
+    if target.exists():
+        raise ArtifactError(f"输出目录已存在，拒绝覆盖：{target}")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    staging = Path(
+        tempfile.mkdtemp(
+            prefix=f".{target.name}.",
+            suffix=".tmp",
+            dir=target.parent,
+        )
+    )
+    published = False
+    try:
+        yield staging
+        if target.exists():
+            raise ArtifactError(f"输出目录在发布前已出现：{target}")
+        _rename_directory_no_replace(staging, target)
+        published = True
+        directory_descriptor = os.open(target.parent, os.O_DIRECTORY)
+        try:
+            os.fsync(directory_descriptor)
+        finally:
+            os.close(directory_descriptor)
+    finally:
+        # 只清理由本函数创建且尚未发布的暂存目录，避免影响竞争者目标。
+        if not published and staging.exists():
+            shutil.rmtree(staging)
 
 
 def _json_value(value: Any) -> Any:

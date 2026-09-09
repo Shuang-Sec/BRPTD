@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -512,3 +513,33 @@ def verify_residual_bin(
         raise
     except (ImportError, RuntimeError, TypeError, ValueError) as exc:
         raise ProofVerificationError(f"statement mismatch: {exc}") from exc
+
+
+def verify_residual_bin_submission(
+    proof: ResidualBinProof,
+    submitted_ciphertexts: bytes,
+    truths: Sequence[int],
+    etas: Sequence[int],
+    measurement_domains: Sequence[Sequence[int]],
+    delta_bin: int,
+    public_key: bytes,
+    context: bytes,
+) -> VerifiedResidualBin:
+    """验证残差证明，并绑定验证结果与实际进入聚合流程的密文。"""
+
+    result = verify_residual_bin(
+        proof,
+        truths,
+        etas,
+        measurement_domains,
+        delta_bin,
+        public_key,
+        context,
+    )
+    try:
+        submitted_digest = _sha256(_bytes("submitted_ciphertexts", submitted_ciphertexts))
+    except (TypeError, ValueError) as exc:
+        raise ProofVerificationError(f"ciphertext binding mismatch: {exc}") from exc
+    if not hmac.compare_digest(result.ciphertext_digest, submitted_digest):
+        raise ProofVerificationError("ciphertext binding mismatch")
+    return result

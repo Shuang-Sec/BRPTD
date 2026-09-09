@@ -10,6 +10,7 @@ from .residual_bin import (
     encrypt_measurements,
     prove_residual_bin,
     verify_residual_bin,
+    verify_residual_bin_submission,
 )
 
 __all__ = [
@@ -22,4 +23,5 @@ __all__ = [
     "encrypt_measurements",
     "prove_residual_bin",
     "verify_residual_bin",
+    "verify_residual_bin_submission",
 ]

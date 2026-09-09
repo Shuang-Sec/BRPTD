@@ -77,9 +77,9 @@ class DecimalRoundingTests(unittest.TestCase):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 encode(value)
 
-        for value in (True, 1.5, "1"):
-            with self.subTest(value=value), self.assertRaises(ValueError):
-                decode(value)  # type: ignore[arg-type]
+        for invalid_integer in (True, 1.5, "1"):
+            with self.subTest(value=invalid_integer), self.assertRaises(ValueError):
+                decode(invalid_integer)  # type: ignore[arg-type]
 
         with self.assertRaises(ValueError):
             encode(1, scale=0)

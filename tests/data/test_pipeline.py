@@ -12,13 +12,11 @@ import numpy as np
 from brptd.data import (
     BMAQ_SPEC,
     DataContractError,
-    DataFetchError,
     DatasetSpec,
     FoldConstructionError,
     SparsePanel,
     build_clean_truth,
     build_time_folds,
-    fetch_dataset,
     fit_training_transform,
     load_bmaq,
     load_ibrl,
@@ -208,19 +206,6 @@ class ParserTests(unittest.TestCase):
             )
             with self.assertRaisesRegex(ValueError, "重复站点"):
                 load_bmaq(root)
-
-
-class FetchTests(unittest.TestCase):
-    def test_unlocked_archive_hash_rejects_before_network(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            manifest_dir = Path(directory) / "manifests"
-            manifest_dir.mkdir()
-            (manifest_dir / "ibrl.json").write_text(
-                '{"dataset":{"id":"ibrl"},"archive":{"sha256":null},"source":{"download_url":"https://example.invalid/data"}}',
-                encoding="utf-8",
-            )
-            with self.assertRaisesRegex(DataFetchError, "未锁定"):
-                fetch_dataset("ibrl", manifest_directory=manifest_dir, data_root=Path(directory) / "raw")
 
 
 if __name__ == "__main__":

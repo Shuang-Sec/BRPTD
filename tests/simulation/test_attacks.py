@@ -10,15 +10,17 @@ import numpy as np
 from brptd.simulation import (
     AggregationPreview,
     AttackParameters,
+    BaseScenario,
     build_attack_scenario,
     build_base_scenario,
     derive_trial_seeds,
     optimize_fang_round,
     stable_seed,
 )
+from brptd.simulation.scenario import BoolArray, FloatArray
 
 
-def _base() -> object:
+def _base() -> BaseScenario:
     truth = np.array([[0.0, 1.0], [0.5, 1.5], [1.0, 2.0]], dtype=np.float64)
     present = np.ones((3, 4), dtype=np.bool_)
     present[1, 3] = False
@@ -134,7 +136,7 @@ class _Evaluator:
     def __init__(self) -> None:
         self.seen_argument_count = 0
 
-    def preview(self, reports: np.ndarray, present: np.ndarray, state: _State) -> AggregationPreview:
+    def preview(self, reports: FloatArray, present: BoolArray, state: _State) -> AggregationPreview:
         self.seen_argument_count += 1
         state.commits += 1
         available = reports[present]
@@ -158,7 +160,7 @@ class FangTests(unittest.TestCase):
 
     def test_fang_handles_zero_weights_without_mutating_input(self) -> None:
         class ZeroEvaluator:
-            def preview(self, reports: np.ndarray, present: np.ndarray, state: object) -> AggregationPreview:
+            def preview(self, reports: FloatArray, present: BoolArray, state: object) -> AggregationPreview:
                 return AggregationPreview(np.array([0.0, 0.0]), np.zeros(4), False)
 
         reports = np.zeros((4, 2))
