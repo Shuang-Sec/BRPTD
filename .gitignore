@@ -1,7 +1,8 @@
-# 仅跟踪源代码、合成测试、运行配置及许可证。
+# 跟踪源代码、合成测试、运行配置、项目说明及许可证。
 *
 !*/
 !/.gitignore
+!/README.md
 !/pyproject.toml
 !/MANIFEST.in
 !/requirements.lock
