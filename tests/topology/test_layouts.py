@@ -27,6 +27,8 @@ def test_capacity_and_counts() -> None:
 
 
 def test_nested_sampling_and_audited_summaries(tmp_path: Path) -> None:
+    from brptd.topology.summary import inspect_trial
+
     base = build_base_scenario(
         dataset="ibrl",
         worker_ids=["0", "1", "2", "3"],
@@ -52,6 +54,14 @@ def test_nested_sampling_and_audited_summaries(tmp_path: Path) -> None:
         assert arrays["nodes"][0, 0, :, idx].max() == 3
         assert np.isfinite(arrays["estimates"]).all()
     assert trial(x, spec, tmp_path) == file
+    rows = inspect_trial(file, spec, "ibrl", 0, 1)
+    assert len(rows) == 3
+    assert rows[2]["assigned_peak"] == 0.6
+    assert rows[0]["assigned_peak"] == 0.3
+    assert rows[0]["paired_spread"] == 0
+    assert rows[0]["invalid"] == 0
+    with pytest.raises(ValueError):
+        inspect_trial(file, Spec(20, 2, "bias", 10), "ibrl", 0, 1)
     assert len(plan()) == len(set(plan()))
     assert all(s.n % s.fns == 0 for s in plan())
     assert {s.n for s in plan()} == {50, 200, 500, 1000}
