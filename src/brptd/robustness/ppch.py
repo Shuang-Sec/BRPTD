@@ -319,11 +319,13 @@ class PPCHState:
         scores: Sequence[float],
         present: Sequence[bool],
         verified: Sequence[bool],
+        *,
+        stages: PPCHStages | None = None,
     ) -> PPCHDecision:
-        """基于当前历史评估一轮，且完全不修改状态。"""
+        """沿用当前参考对应的历史与杠杆；可只在本轮预览时切换筛选阶段。"""
 
         validated = self._validate_round_inputs(scores, present, verified)
-        return self._preview_validated(*validated)
+        return self._preview_validated(*validated, stages=stages)
 
     def commit(
         self,
@@ -399,8 +401,11 @@ class PPCHState:
         scores: FloatTuple,
         present: BoolTuple,
         verified: BoolTuple,
+        *,
+        stages: PPCHStages | None = None,
     ) -> PPCHDecision:
-        sliding = self._sliding_weights() if self._stages.history else (1.0,) * self._worker_count
+        active = self._stages if stages is None else stages
+        sliding = self._sliding_weights() if active.history else (1.0,) * self._worker_count
         accepted = tuple(index for index in range(self._worker_count) if present[index] and verified[index])
         if not accepted:
             return self._empty_decision(sliding)
@@ -416,7 +421,7 @@ class PPCHState:
         influence_denominator = previous_total + len(accepted) * config.epsilon
         for index in accepted:
             share = (self._previous_weights[index] + config.epsilon) / influence_denominator
-            if not self._stages.leverage:
+            if not active.leverage:
                 share = 1.0 / len(accepted)
             leverage[index] = min(
                 config.maximum_leverage,
@@ -452,7 +457,7 @@ class PPCHState:
                 leverage_ratio,
                 config.leverage_exponent,
             )
-            survivors[index] = not self._stages.cook or cook_distances[index] <= cook_threshold
+            survivors[index] = not active.cook or cook_distances[index] <= cook_threshold
 
         survivor_indices = tuple(index for index in accepted if survivors[index])
         if not survivor_indices:
@@ -477,7 +482,7 @@ class PPCHState:
             delta = (scores[index] - stage2_center) / stage2_scale
             tail_deviation = max(0.0, delta) if lower_tail_strength == 0.0 else max(delta, -lower_tail_strength * delta)
             z_score = min(config.hampel_z_max, tail_deviation)
-            hampel_weights[index] = self._hampel_weight(z_score) if self._stages.hampel else 1.0
+            hampel_weights[index] = self._hampel_weight(z_score) if active.hampel else 1.0
             raw_weights[index] = (sliding[index] ** config.alpha) * (hampel_weights[index] ** config.beta)
 
         raw_total = math.fsum(raw_weights)

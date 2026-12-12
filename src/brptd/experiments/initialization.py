@@ -8,7 +8,7 @@ from typing import Any
 import numpy as np
 import numpy.typing as npt
 
-from brptd.robustness import PPCHConfig, PPCHDecision, PPCHState
+from brptd.robustness import PPCHConfig, PPCHDecision, PPCHStages, PPCHState
 
 
 def initialization_policy(center_mix: float = 0.0, cold_first_score: bool = False) -> dict[str, Any]:
@@ -35,7 +35,12 @@ class FirstScoreState(PPCHState):
         return super()._sliding_weights()
 
     def _preview_validated(
-        self, scores: tuple[float, ...], present: tuple[bool, ...], verified: tuple[bool, ...]
+        self,
+        scores: tuple[float, ...],
+        present: tuple[bool, ...],
+        verified: tuple[bool, ...],
+        *,
+        stages: PPCHStages | None = None,
     ) -> PPCHDecision:
         previous = self._first_factors
         if not self.history:
@@ -44,7 +49,7 @@ class FirstScoreState(PPCHState):
                 for score, arrived, accepted in zip(scores, present, verified, strict=True)
             )
         try:
-            return super()._preview_validated(scores, present, verified)
+            return super()._preview_validated(scores, present, verified, stages=stages)
         finally:
             self._first_factors = previous
 
