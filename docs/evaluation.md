@@ -62,3 +62,9 @@ python -m brptd.proofs.paired_sample "$raw" "$run/matrix" "$run/paired"
 - summary/effects.csv 与 contrasts.csv 包含 1,700 个块及 85 组条件。筛选和历史效应按关闭减开启，错箱效应按关闭验证减开启，正差表示启用该组件后误差下降。bin_loss 为分箱减精确，正差表示分箱代价。interaction 为同时启用减去两个单独启用再加全关闭，三个筛选分支均固定滑窗开启。
 - layout-summary/layout_trials.csv 与 layouts.csv 为三种布局共 10,320 条轨迹、516 组均值。paired_spread 为当前布局减均匀布局。majority_lost 表示任一非空节点失去严格诚实多数的轮次比例。节点明细与报告归档只在本地保存。
 - [重尾与突变](stress.md)、[隐私与选箱](bin-privacy.md)、[文献对照](literature.md)、[单报告证明](range-proof.md)、[串行开销](round-costs.md)分别独立复现。
+
+### 补充：低幅同群偏差
+
+在未使用过的输出目录运行 `python -m brptd.legacy_check data/raw artifacts/legacy`。这项附加诊断沿用旧项目中称为 ALIE 的连续测量适配，和分布式学习的原始任务有区别。逐轮取当前到报的受控成员自身未改动读数，按坐标计算均值加 0.5 倍总体标准差，投影回域；仅一名成员时其读数不变。按所报读数生成一致的标签。参与掩码、初始化、参数、20 个时间块和 13 个方法与主矩阵一致。
+
+每个数据集产生 100 个 NPZ，含共享输入、真值、无效标记和各方法轨迹。按 `trials.csv` 中的报告哈希核对小端双精度矩阵，按更新后估计重算误差。`summary.csv` 汇总 130 组均值及配对区间。该组单列，避免改动原五类场景的比较分母。
