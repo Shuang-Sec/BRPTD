@@ -48,3 +48,4 @@ target/
 !/docs/fleet.md
 !/docs/replication.md
 !/docs/transfer.md
+!/docs/stream.md

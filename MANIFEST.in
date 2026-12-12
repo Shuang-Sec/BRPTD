@@ -26,3 +26,4 @@ global-exclude *.py[cod] *.so *.pyd *.md *.tex *.bib *.pdf *.png *.csv *.json *.
 recursive-include docs range-proof.md bin-privacy.md round-costs.md evaluation.md stress.md literature.md fleet.md
 include docs/replication.md
 include docs/transfer.md
+include docs/stream.md
