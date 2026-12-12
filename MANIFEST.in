@@ -24,3 +24,4 @@ prune .verify-env
 prune native/ristretto_backend/target
 global-exclude *.py[cod] *.so *.pyd *.md *.tex *.bib *.pdf *.png *.csv *.json *.zip
 recursive-include docs range-proof.md bin-privacy.md round-costs.md evaluation.md stress.md literature.md fleet.md
+include docs/replication.md

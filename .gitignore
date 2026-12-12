@@ -46,3 +46,4 @@ target/
 !/docs/stress.md
 !/docs/literature.md
 !/docs/fleet.md
+!/docs/replication.md
