@@ -247,6 +247,20 @@ class PPCHDecision:
             raise ValueError("无效决策的最终权重必须全为零")
 
 
+@dataclass(frozen=True)
+class PPCHStages:
+    """因子实验开关。去掉滑窗乘子时，仍可单独保留上一轮的杠杆信息。"""
+
+    cook: bool = True
+    hampel: bool = True
+    history: bool = True
+    leverage: bool = True
+
+    def __post_init__(self) -> None:
+        if not all(type(flag) is bool for flag in (self.cook, self.hampel, self.history, self.leverage)):
+            raise TypeError("筛选与历史开关必须是布尔值")
+
+
 class PPCHState:
     """维护前轮权重和最近 ``L`` 个历史贡献槽。"""
 
@@ -256,7 +270,9 @@ class PPCHState:
         config: PPCHConfig | None = None,
         *,
         legacy_zero_history: bool = False,
+        stages: PPCHStages | None = None,
     ) -> None:
+        self._stages = PPCHStages() if stages is None else stages
         if type(legacy_zero_history) is not bool:
             raise TypeError("legacy_zero_history 必须为布尔值")
         self._legacy_zero_history = legacy_zero_history
@@ -384,7 +400,7 @@ class PPCHState:
         present: BoolTuple,
         verified: BoolTuple,
     ) -> PPCHDecision:
-        sliding = self._sliding_weights()
+        sliding = self._sliding_weights() if self._stages.history else (1.0,) * self._worker_count
         accepted = tuple(index for index in range(self._worker_count) if present[index] and verified[index])
         if not accepted:
             return self._empty_decision(sliding)
@@ -400,6 +416,8 @@ class PPCHState:
         influence_denominator = previous_total + len(accepted) * config.epsilon
         for index in accepted:
             share = (self._previous_weights[index] + config.epsilon) / influence_denominator
+            if not self._stages.leverage:
+                share = 1.0 / len(accepted)
             leverage[index] = min(
                 config.maximum_leverage,
                 max(
@@ -434,7 +452,7 @@ class PPCHState:
                 leverage_ratio,
                 config.leverage_exponent,
             )
-            survivors[index] = cook_distances[index] <= cook_threshold
+            survivors[index] = not self._stages.cook or cook_distances[index] <= cook_threshold
 
         survivor_indices = tuple(index for index in accepted if survivors[index])
         if not survivor_indices:
@@ -459,7 +477,7 @@ class PPCHState:
             delta = (scores[index] - stage2_center) / stage2_scale
             tail_deviation = max(0.0, delta) if lower_tail_strength == 0.0 else max(delta, -lower_tail_strength * delta)
             z_score = min(config.hampel_z_max, tail_deviation)
-            hampel_weights[index] = self._hampel_weight(z_score)
+            hampel_weights[index] = self._hampel_weight(z_score) if self._stages.hampel else 1.0
             raw_weights[index] = (sliding[index] ** config.alpha) * (hampel_weights[index] ** config.beta)
 
         raw_total = math.fsum(raw_weights)
@@ -623,4 +641,4 @@ class PPCHState:
         return 0.0
 
 
-__all__ = ["PPCHConfig", "PPCHDecision", "PPCHState"]
+__all__ = ["PPCHConfig", "PPCHDecision", "PPCHStages", "PPCHState"]
