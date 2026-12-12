@@ -188,7 +188,12 @@ def _stock_context(stock: StockScenario) -> BaselineContext:
 
 
 def scenarios_from_data(
-    *, dataset: str, data_path: Path, config: ExperimentConfig, rounds: int | None = None
+    *,
+    dataset: str,
+    data_path: Path,
+    config: ExperimentConfig,
+    rounds: int | None = None,
+    excluded: frozenset[int] = frozenset(),
 ) -> tuple[InputScenario, ...]:
     """为单个显式数据源创建场景和训练上下文，每次只读取源数据一次。
 
@@ -197,6 +202,8 @@ def scenarios_from_data(
     """
     if rounds is not None and (isinstance(rounds, bool) or not isinstance(rounds, int) or rounds <= 0):
         raise DataContractError("rounds 必须为正整数")
+    if excluded and (dataset == "stock" or rounds not in (None, config.block_length)):
+        raise DataContractError("按评价时刻排除仅适用于等长传感器块")
     path = Path(data_path)
     if not path.exists():
         raise DataContractError(f"data_path 不存在：{path}")
@@ -294,6 +301,7 @@ def scenarios_from_data(
             block_length=config.block_length,
             blocks_per_fold=config.blocks_per_fold,
             minimum_coverage=config.minimum_coverage,
+            excluded=excluded,
         )[0]
         transform = fit_training_transform(panel, spec, boundary.training_indices)
         for block in fold.blocks:
@@ -340,6 +348,8 @@ def scenarios_from_data(
                 "timestamps": [stamp.isoformat() for stamp in block_panel.timestamps],
                 "observation_indices": list(indices),
             }
+            if excluded:
+                metadata["excluded_indices"] = sorted(excluded)
             items.append(InputScenario(base, boundary.fold_id, block.block_id, trial_id, metadata, context))
     if len(items) != len(config.trial_ids):
         raise DataContractError("构造的时间块数量与 trial_ids 不符")

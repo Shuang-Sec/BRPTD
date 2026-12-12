@@ -108,8 +108,9 @@ def select_fold_blocks(
     block_length: int = 15,
     blocks_per_fold: int = 5,
     minimum_coverage: float = 0.80,
+    excluded: frozenset[int] = frozenset(),
 ) -> tuple[TimeFold, ...]:
-    """在已经按训练区冻结的面板上贪心选择五个合格 outer 块。"""
+    """按出席率选择连续块。排除旧评价时刻时不能把间断的观测拼接为一块。"""
 
     if block_length <= 0 or blocks_per_fold <= 0 or not 0 < minimum_coverage <= 1:
         raise FoldConstructionError("块选择参数必须为正，minimum_coverage 必须位于 (0,1]")
@@ -124,7 +125,7 @@ def select_fold_blocks(
         cursor = outer_start
         while cursor + block_length <= outer_end and len(blocks) < blocks_per_fold:
             candidate = tuple(range(cursor, cursor + block_length))
-            if bool(np.all(coverage[list(candidate)] >= minimum_coverage)):
+            if excluded.isdisjoint(candidate) and bool(np.all(coverage[list(candidate)] >= minimum_coverage)):
                 blocks.append(Block(len(blocks), candidate))
                 cursor += block_length
             else:

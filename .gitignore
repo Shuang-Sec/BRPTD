@@ -47,3 +47,4 @@ target/
 !/docs/literature.md
 !/docs/fleet.md
 !/docs/replication.md
+!/docs/transfer.md
