@@ -85,3 +85,26 @@ def test_manifest_disallows_mixed_protocol(tmp_path: Path) -> None:
     execute(items, "cibp", tmp_path, 1)
     with pytest.raises(ValueError, match="清单"):
         execute(items, "main", tmp_path, 1)
+
+
+def test_independent_archive_metrics_and_paired_differences(tmp_path: Path) -> None:
+    from brptd.analysis import consolidate, data_rows, load_archive, write
+    from brptd.evaluation.batch import execute
+
+    execute((demo(),), "cibp", tmp_path, 1)
+    doc = next(d for d in load_archive(tmp_path) if d["case"]["attack"] == "cibp_bias")
+    rows, effect = data_rows(doc, "cibp")
+    assert len(rows) == 27
+    assert effect["valid_verification"] == 0
+    full = next(x for x in rows if x["method"] == "C1H1S1")
+    archive = [dict(full, trial=i, fold=i // 5) for i in range(20)]
+    keys = ("dataset", "suite", "attack", "pct", "method")
+    table = consolidate(archive, keys, ("crse", "difference"))
+    assert table[0]["difference_hi"] == 0
+    assert table[0]["crse_lo"] == pytest.approx(full["crse"])
+    write(tmp_path / "out.csv", table)
+    with pytest.raises(ValueError):
+        consolidate(archive[1:], ("method",), ("crse",))
+    doc["methods"]["mean"]["crse"] = -1
+    with pytest.raises(ValueError):
+        data_rows(doc, "cibp")
