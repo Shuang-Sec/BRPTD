@@ -46,12 +46,12 @@ class PPCHConfig:
     ``lower_tail_min_support`` 要求接受报告中有足够比例落在首阶段中位数的紧密邻域，
     才对本轮两个阶段启用低侧惩罚；零表示不使用此支持度门槛。
     ``history_hampel_mix`` 将本轮 Hampel 筛选混入历史质量；零保留原质量定义，
-    一使被统计剔除的报告不再贡献历史质量。历史仅在有效聚合轮次提交。
+    一使被统计剔除的报告不再贡献历史质量。
     ``lower_tail_support_radius`` 独立设置支持度的紧密半径；零沿用
     ``hampel_a * minimum_scale``，非零值不改变两个阶段的筛选尺度。
     ``normalize_history_by_presence`` 启用按真实出席槽归一的历史质量。
     缺席仍推进时间和窗口，但不再稀释质量；出席且验证失败仍记为零质量，
-    全局无效轮仍写入零贡献。默认关闭以保留已有实验的数值和清单。
+    是否能更新估计与是否有可用的质量观测分别判断。
     """
 
     window_length: int = 5
@@ -254,7 +254,12 @@ class PPCHState:
         self,
         worker_count: int,
         config: PPCHConfig | None = None,
+        *,
+        legacy_zero_history: bool = False,
     ) -> None:
+        if type(legacy_zero_history) is not bool:
+            raise TypeError("legacy_zero_history 必须为布尔值")
+        self._legacy_zero_history = legacy_zero_history
         self._worker_count = _require_positive_integer(worker_count, "worker_count")
         if config is None:
             config = PPCHConfig()
@@ -532,7 +537,9 @@ class PPCHState:
         verified: BoolTuple,
         decision: PPCHDecision,
     ) -> None:
-        if decision.valid_update:
+        # 历史全零时本轮不能聚合，但已通过验证和筛选的观测仍提供下一轮所需证据。
+        # 只在明确回放旧版本时沿用无效轮一律写零的策略。
+        if decision.valid_update or (not self._legacy_zero_history and any(decision.survivors)):
             mix = self._config.history_hampel_mix
             if mix == 0.0:
                 # 默认路径保留原有浮点运算，维持已封存实验的精确历史结果。
@@ -549,7 +556,8 @@ class PPCHState:
                     else 0.0
                     for index in range(self._worker_count)
                 )
-            self._previous_weights = decision.final_weights
+            if decision.valid_update:
+                self._previous_weights = decision.final_weights
         else:
             contribution = (0.0,) * self._worker_count
         self._history.append(contribution)

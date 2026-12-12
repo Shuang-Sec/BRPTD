@@ -271,8 +271,8 @@ class PPCHStateTransitionTests(unittest.TestCase):
         self.assertIsNone(decision.stage1_center)
         self.assertIsNone(decision.stage2_center)
 
-    def test_zero_raw_sum_keeps_previous_weights_and_commits_zero_history(self) -> None:
-        state = PPCHState(2)
+    def test_legacy_zero_raw_sum_keeps_previous_weights_and_commits_zero_history(self) -> None:
+        state = PPCHState(2, legacy_zero_history=True)
         empty = state.preview([0.0, 0.0], [False, False], [False, False])
         state.commit([0.0, 0.0], [False, False], [False, False], empty)
         before = state.previous_weights

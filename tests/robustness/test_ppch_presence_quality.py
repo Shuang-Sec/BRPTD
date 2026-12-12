@@ -33,7 +33,7 @@ def test_presence_switch_is_bound_only_when_enabled() -> None:
     assert enabled.as_manifest_fragment()["normalize_history_by_presence"] is True
 
 
-def test_default_path_matches_snapshot_from_before_presence_change() -> None:
+def test_legacy_path_matches_snapshot_from_before_presence_change() -> None:
     """旧实现先冻结的逐元素摘要覆盖缺席、无效轮和已有非默认筛选字段。"""
 
     rng = Random(20260908)
@@ -49,7 +49,7 @@ def test_default_path_matches_snapshot_from_before_presence_change() -> None:
     ]
     records = []
     for config in configs:
-        state = PPCHState(5, config)
+        state = PPCHState(5, config, legacy_zero_history=True)
         for step in range(35):
             scores = [rng.random() * (1000 if step % 7 == 0 else 3) for _ in range(5)]
             present = [rng.random() < 0.75 for _ in range(5)]
