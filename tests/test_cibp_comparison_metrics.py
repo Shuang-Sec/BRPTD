@@ -229,6 +229,7 @@ def _validation_pair(
         nominal_malicious_ratio=nominal_malicious_ratio,
         proof_on_worst_burst_crse=proof_on_worst_burst_crse,
         verification_gain=verification_gain,
+        paired_verification_gain=0.75,
     )
 
 
@@ -666,7 +667,9 @@ class CIBPComparisonSummaryTests(unittest.TestCase):
             ),
             SCHEME_SUMMARY_METRICS,
         )
-        self.assertEqual(("proof_on_worst_burst_crse", "verification_gain"), VALIDATION_SUMMARY_METRICS)
+        self.assertEqual(
+            ("proof_on_worst_burst_crse", "verification_gain", "paired_verification_gain"), VALIDATION_SUMMARY_METRICS
+        )
         self.assertEqual(("burst_crse_difference", "secure_brptd_reduction"), BASELINE_SUMMARY_METRICS)
 
         valid = (
@@ -747,7 +750,8 @@ class CIBPComparisonSummaryTests(unittest.TestCase):
         )
 
         self.assertEqual(first, second)
-        self.assertEqual(116, len(first))
+        self.assertEqual(117, len(first))
+        self.assertEqual(next(row.mean for row in first if row.metric == "paired_verification_gain"), 0.75)
         ordering = tuple(
             (
                 row.comparison_scope,

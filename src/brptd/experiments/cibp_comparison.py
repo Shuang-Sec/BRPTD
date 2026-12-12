@@ -1133,6 +1133,7 @@ def _publish_cibp_comparison_run(
             "round_squared_error": "sum_dimension((estimate-truth)^2)",
             "secure_brptd_reduction": "(baseline-secure_brptd)/baseline，零分母为 null",
             "verification_gain": "(off_forged-on_worst)/off_forged，不截断，零分母为 null",
+            "paired_verification_gain": "(off_forged-on_forged)/off_forged，不截断，零分母为 null",
             "weight_separation_auc": "P(weight_honest>weight_malicious)，并列计 0.5",
         },
         "proof_mode": config.proof_mode,

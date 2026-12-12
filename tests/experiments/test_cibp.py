@@ -156,6 +156,13 @@ class CIBPExecutionTests(unittest.TestCase):
         self.assertTrue(np.all(~run.trace_for("proof_on_forged").verified[5][self.scenario.malicious_mask]))
         self.assertTrue(np.all(run.trace_for("proof_off_forged").verified[5][self.scenario.malicious_mask]))
 
+    def test_paired_verification_keeps_the_declaration_fixed(self) -> None:
+        error = {"proof_off_forged": 4.0, "proof_on_forged": 1.0, "proof_on_consistent": 3.0}
+        trials = tuple(dataclasses.replace(t, burst_crse=error[t.arm]) for t in self.execution.trial_metrics)
+        record = build_paired_metrics(trials)[0]
+        self.assertEqual(record.verification_gain, 0.25)
+        self.assertEqual(record.as_record()["paired_verification_gain"], 0.75)
+
     def test_paired_record_uses_worst_evaluated_verification_on_outcome(self) -> None:
         paired = build_paired_metrics(self.execution.trial_metrics)
 

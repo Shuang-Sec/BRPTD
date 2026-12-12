@@ -49,6 +49,8 @@ python -m brptd.risk_profile "$run/matrix" "$run/repeats" "$run/risks"
 
 ### 机制与声明
 
+旧 CIBP 三分支命令的配对表及两套汇总增加 `paired_verification_gain`：保持错报规则不变，按块取（关闭核验的爆发 cRSE 减开启时的爆发 cRSE）除以关闭时的值。零分母留空，负收益照录。旧列 `verification_gain` 仍用开启核验的错报与一致声明中较大的一项作参照，不能用于归因。老表可按 `proof_off_forged_burst_crse` 和 `proof_on_forged_burst_crse` 两列按上述公式补算，新表按列名读取。以下新矩阵使用绝对配对差，和逐块相对差的均值单位不同。
+
 | 记录 | 判读 |
 | --- | --- |
 | C1H1S1 | 完整路径。三个开关分别控制 Cook、Hampel、滑窗乘子，共八种组合 |

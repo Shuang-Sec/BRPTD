@@ -48,7 +48,7 @@ SCHEME_SUMMARY_METRICS = (
     "mean_burst_weight_separation_auc",
     "invalid_round_rate",
 )
-VALIDATION_SUMMARY_METRICS = ("proof_on_worst_burst_crse", "verification_gain")
+VALIDATION_SUMMARY_METRICS = ("proof_on_worst_burst_crse", "verification_gain", "paired_verification_gain")
 BASELINE_SUMMARY_METRICS = ("burst_crse_difference", "secure_brptd_reduction")
 
 
@@ -61,6 +61,7 @@ class ValidationPairRecord(Protocol):
     nominal_malicious_ratio: float
     proof_on_worst_burst_crse: float
     verification_gain: float | None
+    paired_verification_gain: float | None
 
 
 CIBP_COMPARISON_ROUND_FIELDS = (

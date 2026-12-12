@@ -115,6 +115,7 @@ CIBP_PAIRED_FIELDS = (
     "proof_on_consistent_burst_crse",
     "proof_on_worst_burst_crse",
     "verification_gain",
+    "paired_verification_gain",
     "proof_on_forged_acceptance_rate",
     "proof_off_forged_acceptance_rate",
     "proof_on_forged_honest_acceptance_rate",
@@ -421,6 +422,7 @@ class CIBPPairedMetrics:
     proof_on_consistent_burst_crse: float
     proof_on_worst_burst_crse: float
     verification_gain: float | None
+    paired_verification_gain: float | None
     proof_on_forged_acceptance_rate: float | None
     proof_off_forged_acceptance_rate: float | None
     proof_on_forged_honest_acceptance_rate: float | None
@@ -591,6 +593,7 @@ def build_paired_metrics(records: tuple[CIBPTrialMetrics, ...]) -> tuple[CIBPPai
                 proof_on_consistent_burst_crse=consistent.burst_crse,
                 proof_on_worst_burst_crse=on_worst,
                 verification_gain=verification_gain(off_forged.burst_crse, on_worst),
+                paired_verification_gain=verification_gain(off_forged.burst_crse, on_forged.burst_crse),
                 proof_on_forged_acceptance_rate=on_forged.forged_residual_acceptance_rate,
                 proof_off_forged_acceptance_rate=off_forged.forged_residual_acceptance_rate,
                 proof_on_forged_honest_acceptance_rate=on_forged.honest_report_acceptance_rate,
@@ -705,7 +708,7 @@ def summarize_cibp_metrics(
             )
     for paired_key in sorted(paired_groups):
         paired_group = sorted(paired_groups[paired_key], key=lambda item: item.trial_id)
-        for metric in ("proof_on_worst_burst_crse", "verification_gain"):
+        for metric in ("proof_on_worst_burst_crse", "verification_gain", "paired_verification_gain"):
             output.append(
                 _summary_record(
                     dataset=paired_key[0],
@@ -1422,6 +1425,7 @@ def _publish_cibp_run(
                     "cumulative_crse": "sqrt(sum_{round=1..t,dimension}(estimate-truth)^2)",
                     "round_squared_error": "sum_dimension((estimate-truth)^2)",
                     "verification_gain": "(off_forged-on_worst)/off_forged，不截断，零分母为 null",
+                    "paired_verification_gain": "(off_forged-on_forged)/off_forged，不截断，零分母为 null",
                     "weight_separation_auc": "P(weight_honest>weight_malicious)，并列计 0.5",
                 },
                 "proof_mode": config.proof_mode,
