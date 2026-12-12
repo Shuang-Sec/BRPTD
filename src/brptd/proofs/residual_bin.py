@@ -10,10 +10,12 @@ import hashlib
 import hmac
 import json
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from importlib import import_module
 from numbers import Integral
 from typing import Any, NoReturn
+
+from brptd.numeric import U64_MAX
 
 _CONTEXT_PROTOCOL = "BRPTD/residual-bin"
 _CONTEXT_VERSION = 1
@@ -33,7 +35,8 @@ class ProofVerificationError(RuntimeError):
 class EncryptedBatch:
     """本地加密状态及对应的公开 EC ElGamal 密文。"""
 
-    state: bytes
+    # 包含明文和加密随机数，禁止把本地见证带进日志或报告。
+    state: bytes = field(repr=False)
     ciphertexts: bytes
     dimension_count: int
 
@@ -201,12 +204,20 @@ def _normalize_statement_inputs(
     domain_values = _domains(measurement_domains)
     if len(truth_values) != len(eta_values) or len(truth_values) != len(domain_values):
         raise ValueError("truths, etas, and measurement_domains must have equal length")
-    return (
-        truth_values,
-        eta_values,
-        domain_values,
-        _positive_integer("delta_bin", delta_bin),
-    )
+    bin_width = _positive_integer("delta_bin", delta_bin)
+    if bin_width > U64_MAX:
+        raise ValueError("delta_bin exceeds u64")
+    # 与 Rust 后端的 i64 端点和 u64 非负量保持一致，避免生成无法验证的上下文。
+    residual_max = 0
+    for index, (truth, eta, (lower, upper)) in enumerate(zip(truth_values, eta_values, domain_values, strict=True)):
+        if lower < -(1 << 63) or upper >= 1 << 63:
+            raise ValueError(f"measurement domain at coordinate {index} exceeds i64")
+        if not lower <= truth <= upper:
+            raise ValueError(f"truth at coordinate {index} is outside the public domain")
+        residual_max += eta * (upper - lower)
+        if residual_max > U64_MAX:
+            raise ValueError("global residual maximum exceeds u64")
+    return truth_values, eta_values, domain_values, bin_width
 
 
 def _truth_digest(truths: tuple[int, ...]) -> str:

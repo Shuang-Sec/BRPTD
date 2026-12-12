@@ -206,6 +206,34 @@ class ResidualBinWrapperTest(unittest.TestCase):
         self.assertEqual(BACKEND.calls[0][-1], None)
         self.assertEqual(BACKEND.calls[1][-1], None)
 
+    def test_local_opening_state_is_not_printed(self) -> None:
+        batch, _ = self._proof()
+        self.assertNotIn("state=", repr(batch))
+        self.assertNotIn(repr(batch.state), repr(batch))
+
+    def test_public_reference_and_native_integer_capacity_are_checked_before_proving(self) -> None:
+        for reference, eta, domain, width in (
+            (-11, 2, (-10, 10), 7),
+            (11, 2, (-10, 10), 7),
+            (0, 1, (-(1 << 63) - 1, 1), 7),
+            (0, 1, (0, 1 << 63), 7),
+            (0, 2, (-(1 << 63), (1 << 63) - 1), 7),
+            (0, 1, (0, 1), 1 << 64),
+        ):
+            with self.subTest(reference=reference, domain=domain, width=width), self.assertRaises(ValueError):
+                self.proofs.build_proof_context(
+                    task="bounds",
+                    dataset="fixture",
+                    worker="worker",
+                    round_id=0,
+                    truths=(reference,),
+                    etas=(eta,),
+                    measurement_domains=(domain,),
+                    delta_bin=width,
+                    public_key=self.public_key,
+                )
+        self.assertEqual(BACKEND.calls, [])
+
     def test_verify_returns_exact_six_field_frozen_result_with_digests(self) -> None:
         batch, proof = self._proof()
 

@@ -6,12 +6,15 @@
 
 from __future__ import annotations
 
+import csv
 import importlib.util
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 
 @unittest.skipUnless(
@@ -19,6 +22,74 @@ from pathlib import Path
     "需要先构建 native/ristretto_backend PyO3 扩展",
 )
 class NativeProofIntegrationTests(unittest.TestCase):
+    def test_acceptance_csv_preserves_denominator(self) -> None:
+        from brptd.proofs.validation import main
+
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "raw" / "acceptance.csv"
+            with patch.object(sys, "argv", ["validation", "--output", str(output), "--repetitions", "1"]):
+                main()
+            with output.open(encoding="utf-8", newline="") as stream:
+                records = list(csv.DictReader(stream))
+            self.assertEqual([int(row["M"]) for row in records], [1, 2])
+            for row in records:
+                self.assertEqual(row["wrong_bin_rejected"], "1")
+                self.assertEqual(row["consistent_bias_accepted"], "1")
+
+    def test_native_acceptance_controls(self) -> None:
+        from brptd.proofs.validation import validate_public_domains
+
+        results = validate_public_domains(repetitions=2)
+        self.assertEqual([row["M"] for row in results], [1, 1, 2, 2])
+        for row in results:
+            self.assertGreater(row["label"], 0)
+            self.assertEqual(row["consistent_bias_accepted"], 1)
+            self.assertEqual(row["wrong_bin_rejected"], 1)
+            self.assertEqual(row["ciphertext_replacement_rejected"], 1)
+            self.assertEqual(row["domain_proof_omission_rejected"], 1)
+        with self.assertRaises(ValueError):
+            validate_public_domains(repetitions=0)
+
+    def test_report_benchmark_matches_serialized_lengths(self) -> None:
+        root = Path(__file__).resolve().parents[2]
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "micro"
+            completed = subprocess.run(
+                [
+                    sys.executable,
+                    str(root / "native/ristretto_backend/benchmark.py"),
+                    "--output",
+                    str(output),
+                    "--dimensions",
+                    "1",
+                    "3",
+                    "--repeats",
+                    "2",
+                    "--warmup",
+                    "1",
+                ],
+                cwd=root,
+                env={**os.environ, "PYTHONPATH": os.pathsep.join((str(root / "src"), os.getenv("PYTHONPATH", "")))},
+                capture_output=True,
+                text=True,
+                timeout=60,
+                check=False,
+            )
+            self.assertEqual(completed.returncode, 0, completed.stderr)
+            with (output / "samples.csv").open(encoding="utf-8", newline="") as stream:
+                rows = list(csv.DictReader(stream))
+            self.assertEqual(len(rows), 4)
+            for row in rows:
+                count = int(row["M"])
+                # (-10,10) 和默认尺度给出 32 位测量域与 64 位残差。
+                self.assertEqual(int(row["domain_range_proof_bytes"]), 32 * (9 + 2 * {1: 6, 3: 8}[count]))
+                self.assertEqual(int(row["residual_range_proof_bytes"]), 32 * (9 + 2 * {1: 9, 3: 10}[count]))
+                self.assertEqual(int(row["packet_bytes"]), 28 + 64 * count + int(row["proof_bytes"]))
+                self.assertGreater(int(row["prove_ns"]), 0)
+                self.assertGreater(int(row["verify_ns"]), 0)
+            with (output / "summary.csv").open(encoding="utf-8", newline="") as stream:
+                self.assertEqual([int(row["M"]) for row in csv.DictReader(stream)], [1, 3])
+
     def test_native_positive_and_public_input_tampering(self) -> None:
         root = Path(__file__).resolve().parents[2]
         script = r"""
@@ -142,7 +213,10 @@ assert by_type["consistent_poison_positive"].proof_on_status == "accepted"
 """
         environment = dict(os.environ)
         # Python 源码来自公开包目录，原生扩展由当前解释器的安装环境提供。
-        environment["PYTHONPATH"] = str(root / "src")
+        # 保留本次构建的隔离 wheel 路径，避免子进程退回系统中的旧扩展。
+        environment["PYTHONPATH"] = os.pathsep.join(
+            path for path in (str(root / "src"), environment.get("PYTHONPATH")) if path
+        )
         completed = subprocess.run(
             [sys.executable, "-c", script],
             cwd=root,

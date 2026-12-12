@@ -16,6 +16,7 @@
 !/native/ristretto_backend/pyproject.toml
 !/native/ristretto_backend/LICENSE.txt
 !/native/ristretto_backend/src/**/*.rs
+!/native/ristretto_backend/benchmark.py
 
 # 本地输入、输出和构建目录不参与版本控制。
 .git/
@@ -37,4 +38,10 @@ target/
 /results/
 /paper/
 /drawings/
-/docs/
+/docs/*
+!/docs/range-proof.md
+!/docs/bin-privacy.md
+!/docs/round-costs.md
+!/docs/evaluation.md
+!/docs/stress.md
+!/docs/literature.md

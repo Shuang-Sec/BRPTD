@@ -332,6 +332,12 @@ fn derive_public_inputs(
                 "eta at coordinate {index} must be positive"
             )));
         }
+        // 全局界按域宽求和。参考值必须同样在域内，才能覆盖完整的本轮上界。
+        if truth < lower || truth > upper {
+            return Err(BackendError::Input(format!(
+                "truth at coordinate {index} is outside the public domain"
+            )));
+        }
         let lower_diff = (*lower as i128) - (*truth as i128);
         let upper_diff = (*upper as i128) - (*truth as i128);
         let eta = *eta as u128;
@@ -438,6 +444,8 @@ fn append_scalar_bytes(output: &mut Vec<u8>, scalar: &Scalar) {
     output.extend_from_slice(&encode_scalar(scalar));
 }
 
+// V = xP + ξpk。以 (P, pk) 为承诺基，验证方直接从密文重建两端距离，
+// 不接收可由报告人另行挑选的测量承诺。表示证明还将同一 ξ 绑定到 U。
 fn derive_domain_commitments(
     message: &RistrettoPoint,
     ciphertexts: &[Ciphertext],
@@ -450,6 +458,17 @@ fn derive_domain_commitments(
         commitments.push(scalar_from_i64(upper) * message - ciphertext.v);
     }
     commitments
+}
+
+fn domain_range_bits(inputs: &PublicInputs) -> BackendResult<usize> {
+    // 端点是有符号 64 位整数，跨零域的宽度可能大于 i64::MAX。
+    let maximum = inputs
+        .domains
+        .iter()
+        .map(|(lower, upper)| upper.abs_diff(*lower))
+        .max()
+        .unwrap_or(0);
+    range_bits(maximum)
 }
 
 fn derive_residual_commitments(
@@ -1293,7 +1312,6 @@ fn domain_range_values_and_masks(
     }
     let mut values = Vec::with_capacity(inputs.truths.len() * 2);
     let mut masks = Vec::with_capacity(inputs.truths.len() * 2);
-    let mut maximum = 0u64;
     for (index, opening) in state.openings.iter().enumerate() {
         let (lower, upper) = inputs.domains[index];
         if opening.value < lower || opening.value > upper {
@@ -1307,10 +1325,9 @@ fn domain_range_values_and_masks(
             .map_err(|_| BackendError::Input("upper domain gap is invalid".into()))?;
         values.extend_from_slice(&[lower_gap, upper_gap]);
         masks.extend_from_slice(&[opening.mask, -opening.mask]);
-        maximum = maximum.max(upper.saturating_sub(lower) as u64);
     }
     let expected = derive_domain_commitments(message, &state.ciphertexts, inputs);
-    Ok((values, masks, expected, range_bits(maximum)?))
+    Ok((values, masks, expected, domain_range_bits(inputs)?))
 }
 
 fn residual_range_expected_commitments(
@@ -1404,12 +1421,7 @@ fn prove_residual_bin_impl(
 
     let (domain_values, domain_masks, domain_expected, domain_bits) =
         domain_range_values_and_masks(&state, &inputs, &message)?;
-    let domain_count = next_power_of_two(
-        domain_values
-            .len()
-            .checked_mul(1)
-            .ok_or_else(|| BackendError::Input("domain aggregation count overflow".into()))?,
-    )?;
+    let domain_count = next_power_of_two(domain_values.len())?;
     let domain_range_bytes = prove_range_family(
         domain_values,
         domain_masks,
@@ -1488,15 +1500,7 @@ fn verify_residual_bin_impl(
         &report.commitments,
     );
     let domain_expected = derive_domain_commitments(&message, &report.ciphertexts, &inputs);
-    let domain_maximum = inputs
-        .domains
-        .iter()
-        .map(|(lower, upper)| {
-            u64::try_from((*upper as i128) - (*lower as i128)).unwrap_or(u64::MAX)
-        })
-        .max()
-        .unwrap_or(0);
-    let domain_bits = range_bits(domain_maximum)?;
+    let domain_bits = domain_range_bits(&inputs)?;
     let domain_count = next_power_of_two(
         inputs
             .truths
@@ -1686,6 +1690,95 @@ mod tests {
         )
         .expect("proof generation");
         (public_key, state, report)
+    }
+
+    #[test]
+    fn reference_must_be_in_the_same_public_domain() {
+        for reference in [-11, 11] {
+            assert!(derive_public_inputs(vec![reference], vec![2], vec![-10, 10], 7, 0).is_err());
+        }
+        for reference in [-10, 10] {
+            let inputs = derive_public_inputs(vec![reference], vec![2], vec![-10, 10], 7, 0)
+                .expect("closed interval");
+            assert_eq!(inputs.round_residual_bound, inputs.residual_max);
+        }
+    }
+
+    #[test]
+    fn signed_endpoints_and_public_capacity() {
+        for (measurement, reference) in [(i64::MIN, i64::MAX), (i64::MAX, i64::MIN)] {
+            let (key, _, report) = fixture(
+                vec![measurement],
+                vec![reference],
+                vec![1],
+                vec![i64::MIN, i64::MAX],
+                u64::MAX,
+                b"signed-limits",
+            );
+            assert_eq!(
+                verify_residual_bin_impl(
+                    &report,
+                    &key,
+                    vec![reference],
+                    vec![1],
+                    vec![i64::MIN, i64::MAX],
+                    u64::MAX,
+                    b"signed-limits",
+                )
+                .expect("signed endpoints"),
+                (1, u64::MAX, u64::MAX, u64::MAX)
+            );
+        }
+        assert!(derive_public_inputs(vec![0], vec![2], vec![i64::MIN, i64::MAX], 1, 0).is_err());
+        assert!(
+            derive_public_inputs(vec![0, 0], vec![1, 1], vec![i64::MIN, i64::MAX, 0, 1], 1, 0)
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn both_range_families_are_required_and_bound_to_the_ciphertext() {
+        let (key, state, report) = fixture(vec![-10], vec![0], vec![2], vec![-10, 10], 7, b"dual");
+        let parsed = parse_report(&report).expect("report");
+        let inputs = derive_public_inputs(vec![0], vec![2], vec![-10, 10], 7, 2).expect("inputs");
+        let opening = parse_state(&state).expect("state").openings[0].clone();
+        let message = message_base();
+        let mask_term = opening.mask * parse_public_key(&key).expect("key");
+        let domain = derive_domain_commitments(&message, &parsed.ciphertexts, &inputs);
+        assert_eq!(domain[0], mask_term);
+        assert_eq!(domain[1], Scalar::from(20u64) * message - mask_term);
+
+        let verify = |bytes: &[u8]| {
+            verify_residual_bin_impl(bytes, &key, vec![0], vec![2], vec![-10, 10], 7, b"dual")
+        };
+        assert_eq!(verify(&report).expect("valid"), (2, 14, 20, 20));
+        let residual_start = report.len() - parsed.residual_range_bytes.len();
+        let domain_start = residual_start - parsed.domain_range_bytes.len();
+        for offset in [domain_start, residual_start, parsed.composed_offset] {
+            let mut modified = report.clone();
+            modified[offset] ^= 1;
+            assert!(verify(&modified).is_err());
+        }
+        // 去掉整段测量域证明并重新编码长度，验证方仍必须拒绝。
+        let omitted = encode_report(
+            parsed.dimension_count,
+            parsed.bin_label,
+            &parsed.ciphertexts,
+            &parsed.commitments,
+            &parsed.composed,
+            &[],
+            &parsed.residual_range_bytes,
+        )
+        .expect("serialization");
+        assert!(verify(&omitted).is_err());
+        let (_, _, other) = fixture(vec![10], vec![0], vec![2], vec![-10, 10], 7, b"dual");
+        let mut mixed = report.clone();
+        mixed[domain_start..residual_start].copy_from_slice(&other[domain_start..residual_start]);
+        assert!(verify(&mixed).is_err());
+        assert!(verify(&report[..report.len() - 1]).is_err());
+        let mut trailing = report;
+        trailing.push(0);
+        assert!(verify(&trailing).is_err());
     }
 
     #[test]
